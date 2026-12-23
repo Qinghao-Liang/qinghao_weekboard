@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Weekboard">
+  <meta name="theme-color" content="#eef4f0">
+  <title>PhD Weekboard</title>
+  <style>
+    :root { --ink:#1d2a35; --paper:#f8f6f1; --line:#d7d7d2; --done:#2e8a57; }
+    * { box-sizing:border-box; } [hidden] { display:none !important; }
+    body { margin:0; font-family:Georgia, "Times New Roman", serif; color:var(--ink); background:linear-gradient(125deg,#eef4f0 0%,var(--paper) 50%,#f7ece1 100%); min-height:100vh; }
+    header { max-width:1900px; margin:auto; padding:26px 32px 14px; display:flex; justify-content:space-between; align-items:end; gap:20px; }
+    h1 { margin:0; font-size:30px; letter-spacing:0; font-weight:normal; } .subtitle { margin:5px 0 0; color:#5a6668; font-size:14px; }
+    button, input, textarea, select { font:inherit; } button { cursor:pointer; border:1px solid #9caaa5; background:#fffdf8; color:var(--ink); padding:8px 11px; border-radius:4px; } button:hover { background:#e6f0ec; }
+    #weekLabel { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:14px; white-space:nowrap; }
+    .head-right { display:flex; flex-direction:column; align-items:flex-end; gap:6px; } #syncButton.problem { color:#9c3131; border-color:#d69b9b; }
+    main { max-width:1900px; margin:auto; padding:8px 32px 36px; display:grid; grid-template-columns:minmax(730px,1fr) 300px; gap:20px; }
+    .schedule, .panel { background:rgba(255,253,248,.82); border:1px solid var(--line); box-shadow:0 8px 26px rgba(25,48,42,.06); }
+    .toolbar { padding:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-bottom:1px solid var(--line); } .spacer { flex:1; }
+    .grid-wrap { overflow:auto; max-height:calc(100vh - 195px); }
+    .week-grid { --row:16px; min-width:954px; display:grid; grid-template-columns:58px repeat(14,minmax(64px,1fr)); grid-template-rows:45px 18px repeat(102,var(--row)); position:relative; }
+    .week-grid.hide-actual { min-width:890px; grid-template-columns:58px repeat(7,minmax(118px,1fr) 0px); grid-template-rows:45px 0px repeat(102,var(--row)); }
+    .week-grid.one-day { min-width:0; grid-template-columns:46px repeat(2,minmax(0,1fr)); } .week-grid.one-day.hide-actual { grid-template-columns:46px minmax(0,1fr) 0px; }
+    .day-tabs { display:none; grid-template-columns:repeat(7,1fr); gap:4px; padding:8px; border-bottom:1px solid var(--line); } .day-tab { padding:5px 0; font-size:12px; line-height:1.2; text-align:center; } .day-tab b { display:block; font-weight:normal; font-size:15px; } .day-tab.today { border-color:var(--done); } .day-tab.active { background:#dceee7; border-color:#6f9c8b; }
+    .week-grid.hide-actual .actual, .week-grid.hide-actual .sub-head { display:none; }
+    .corner, .day-head, .sub-head, .time { background:#f1f2ee; border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
+    .corner, .day-head, .sub-head { position:sticky; top:0; z-index:4; } .corner { grid-column:1; grid-row:1 / span 2; } .day-head { grid-row:1; } .sub-head { grid-row:2; top:45px; }
+    .day-head { padding:7px 8px; font-size:13px; } .day-head.today { background:#dceee7; } .day-head strong { display:block; font-size:15px; font-weight:normal; }
+    .sub-head { padding:2px 6px; font-size:10px; line-height:13px; letter-spacing:.06em; text-transform:uppercase; color:#6a7370; border-right-color:#e2e2dc; } .sub-head.actual { background:#e7e9e4; border-right-color:var(--line); }
+    .time { grid-column:1; padding:4px 6px; color:#6a7370; font-family:ui-monospace, monospace; font-size:11px; }
+    .slot { border-right:1px solid #ecece7; border-bottom:1px solid #f1f1ec; background:rgba(255,255,255,.24); cursor:pointer; } .slot.half { border-bottom-color:#dfdfd9; } .slot.hour { border-bottom-color:#c4c7c0; }
+    .slot.actual { background:rgba(29,42,53,.045); border-right-color:#cfd1cb; } .slot:hover { background:#cfe6dc; }
+    .event { z-index:2; margin:1px 2px; border-left:5px solid var(--c); background:var(--bg); padding:3px 4px; overflow:hidden; overflow-wrap:break-word; hyphens:auto; font-size:12px; line-height:1.25; cursor:pointer; color:#182424; box-shadow:0 1px 3px #0002; } .event.done { opacity:.52; text-decoration:line-through; }
+    .event.actual { border:1px solid var(--c); border-left-width:5px; background:repeating-linear-gradient(135deg,transparent 0 6px,#ffffff8c 6px 12px),var(--bg); }
+    .event.short { padding:0 4px; font-size:10.5px; line-height:13px; white-space:nowrap; } .event.short small { display:none; } .event.short.actual { line-height:11px; }
+    .event small { display:block; opacity:.75; margin-top:3px; font-family:ui-monospace,monospace; font-size:10px; }
+    aside { display:flex; flex-direction:column; gap:16px; } .panel { padding:15px; } h2 { margin:0 0 10px; font-size:16px; font-weight:normal; } .panel-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; } .panel-head h2 { margin:0; } .small-btn { padding:3px 8px; font-size:12px; }
+    .legend { display:grid; gap:7px; font-size:13px; } .swatch { width:13px; height:13px; display:inline-block; margin-right:7px; vertical-align:-2px; background:var(--bg); border-left:4px solid var(--c); }
+    .cat-edit { display:grid; gap:7px; } .cat-row { display:flex; align-items:center; gap:6px; } .cat-row input[type=color] { flex:none; width:30px; height:28px; padding:1px; cursor:pointer; } .cat-row input[type=text] { flex:1; min-width:0; padding:4px 6px; font-size:13px; } .cat-row .check { font-size:11px; gap:3px; } .cat-edit .muted { margin:2px 0 0; }
+    .weekly-due { display:grid; gap:9px; } .due-item { padding:8px; background:var(--bg); border-left:5px solid var(--c); } .due-item label { font-size:12px; } .due-item textarea { width:100%; min-height:54px; resize:vertical; padding:6px; border:1px solid #ffffff99; background:#ffffffb8; } .stat { font-size:28px; color:var(--done); } .muted { color:#66716d; font-size:12px; line-height:1.45; }
+    .compare { width:100%; border-collapse:collapse; font-size:12px; } .compare th, .compare td { padding:4px 3px; text-align:right; font-weight:normal; border-bottom:1px solid #e6e6e0; } .compare th:first-child, .compare td:first-child { text-align:left; } .compare thead th { color:#66716d; } .compare td + td { font-family:ui-monospace,monospace; font-size:11px; white-space:nowrap; } .compare tfoot td { border-bottom:0; border-top:1px solid #b8c2bd; }
+    dialog { border:1px solid #9baaa5; box-shadow:0 12px 40px #0004; width:min(500px,calc(100% - 24px)); background:#fffdf8; color:var(--ink); } dialog::backdrop { background:#23342e88; } dialog form { display:grid; gap:11px; } label { display:grid; gap:4px; font-size:13px; } input, textarea, select { padding:7px; border:1px solid #b8c2bd; background:white; } textarea { min-height:76px; resize:vertical; } .inline { display:flex; gap:12px; } .inline label { flex:1; min-width:0; } .check { display:flex; align-items:center; gap:6px; } .shift { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12px; color:#66716d; } .shift button { padding:3px 8px; font-size:12px; font-family:ui-monospace,monospace; } .actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:4px; } .danger { color:#9c3131; border-color:#d69b9b; }
+    @media (max-width:1340px) { header { padding:20px 16px 10px; } main { grid-template-columns:minmax(0,1fr); padding:8px 16px 24px; } .grid-wrap { max-height:calc(100vh - 120px); max-height:calc(100dvh - 120px); } aside { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; } }
+    @media (max-width:700px) { header { padding:14px 12px 8px; align-items:start; flex-direction:column; gap:8px; } .head-right { flex-direction:row; align-items:center; flex-wrap:wrap; gap:10px; } h1 { font-size:25px; } main { padding:6px 10px 20px; } aside { display:flex; } .day-tabs { display:grid; } .grid-wrap { overflow:visible; max-height:none; } .week-grid { --row:20px; } .toolbar { padding:8px; gap:6px; } input, textarea, select, .cat-row input[type=text] { font-size:16px; } }
+  </style>
+</head>
+<body>
+<header><div><h1>PhD Weekboard</h1><p class="subtitle">A quiet place for research, coursework, PQE review, and the rest of life.</p></div><div class="head-right"><div id="weekLabel"></div><button class="small-btn" type="button" id="syncButton">Set up sync</button></div></header>
+<main><section class="schedule"><div class="toolbar"><button id="previous" title="Previous week">←</button><button id="next" title="Next week">→</button><span class="spacer"></span><label class="check" title="Show the Actual column next to each day's plan"><input id="showActual" type="checkbox"> Show actual</label><button id="newFixed">+ Weekly routine</button><button id="newOnce">+ One-time plan</button><button id="newActual">+ Actual record</button></div><div class="day-tabs" id="dayTabs"></div><div class="grid-wrap"><div class="week-grid" id="grid"></div></div></section>
+<aside><section class="panel"><h2>Weekly completion</h2><div class="stat" id="stat">0%</div><p class="muted" id="statText">No planned blocks yet.</p></section><section class="panel"><h2>Plan vs actual</h2><table class="compare"><thead><tr><th>This week</th><th>Plan</th><th>Actual</th><th>Diff</th></tr></thead><tbody id="compareBody"></tbody><tfoot id="compareFoot"></tfoot></table><p class="muted">Hours (h:mm) per category. Diff = actual − plan.</p></section><section class="panel"><div class="panel-head"><h2>Work colors</h2><button class="small-btn" type="button" id="editCategories">Customize</button></div><div id="categoryPanel"></div></section><section class="panel"><h2>Weekly plan / Due</h2><div class="weekly-due" id="dueList"></div><p class="muted">Saved automatically for this displayed week.</p></section><section class="panel"><h2>How it works</h2><p class="muted">Each day has a Plan column and an Actual column, in 10-minute steps. Click empty time in Plan to plan, or in Actual to record what really happened. Click a block to edit it; “Log as actual” on a plan asks when you really did it, starting from the planned time moved past anything already recorded, and the Move buttons shift a block earlier or later in one tap. Everything saves locally in this browser as you type; use the sync button at the top to keep phone, tablet, and computers in step.</p></section></aside></main>
+<dialog id="editor"><form method="dialog" id="eventForm"><h2 id="dialogTitle">Plan time block</h2><input type="hidden" id="eventId"><label><span id="titleLabel">What will you do?</span><textarea id="title" required maxlength="500" placeholder="Detailed plan, method, or next step..."></textarea></label><div class="inline"><label>Record<select id="track"><option value="plan">Plan</option><option value="actual">Actual</option></select></label><label>Category<select id="category"></select></label><label id="kindWrap">Type<select id="kind"><option value="once">One-time plan</option><option value="fixed">Weekly routine</option></select></label></div><div class="inline"><label>Day<select id="day"></select></label><label>Start<select id="start"></select></label><label>End<select id="end"></select></label></div><div class="shift" id="shiftRow" title="Move this block earlier or later without changing its length"><span>Move</span><button type="button" data-shift="-30">−30</button><button type="button" data-shift="-10">−10</button><button type="button" data-shift="10">+10</button><button type="button" data-shift="30">+30</button><span>min</span></div><label id="dateWrap">Date<input id="date" type="date"></label><label class="check" id="doneWrap"><input id="done" type="checkbox"> Completed</label><div class="actions"><button class="danger" type="button" id="delete">Delete</button><span class="spacer"></span><button type="button" id="logActual" title="Save this plan and record when you actually did it (a one-time plan is also marked completed)">Log as actual</button><button type="button" id="cancel">Cancel</button><button id="save" value="default">Save block</button></div></form></dialog>
+<dialog id="logDialog"><form method="dialog" id="logForm"><h2>When did you actually do it?</h2><p class="muted" id="logPlanned"></p><div class="inline"><label>Actual start<select id="logStart"></select></label><label>Actual end<select id="logEnd"></select></label></div><div class="shift" id="logShift"><span>Move</span><button type="button" data-shift="-30">−30</button><button type="button" data-shift="-10">−10</button><button type="button" data-shift="10">+10</button><button type="button" data-shift="30">+30</button><span>min</span><span class="spacer"></span><button type="button" id="logNow" title="Set the end to the current time, keeping the length">Ended now</button><button type="button" id="logReset">Planned time</button></div><p class="muted" id="logHint"></p><div class="actions"><button type="button" id="logBack">Back</button><button id="logSave" value="default">Log actual</button></div></form></dialog>
+<dialog id="syncDialog"><form method="dialog" id="syncForm"><h2>Sync across devices</h2><p class="muted">The board is stored as <code>weekboard.json</code> in a private GitHub repository of yours. Enter the same repository and access token on every device. The token is kept only in this browser and is never uploaded with the board.</p><label>Repository (owner/name)<input id="syncRepo" required placeholder="your-name/weekboard-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label><label>Access token<input id="syncToken" type="password" required placeholder="github_pat_..." autocomplete="off"></label><p class="muted" id="syncInfo"></p><div class="actions"><button class="danger" type="button" id="syncDisconnect">Disconnect</button><span class="spacer"></span><button type="button" id="syncClose">Close</button><button id="syncSave" value="default">Save &amp; sync</button></div></form></dialog>
+<script>
+(() => {
+  const KEY = 'phd-weekboard-v1', SYNC_KEY = 'phd-weekboard-sync', SYNC_FILE = 'weekboard.json';
+  const startHour = 7, slotMinutes = 10, dayStart = startHour * 60, dayEnd = 24 * 60, slots = (dayEnd - dayStart) / slotMinutes, slotsPerHour = 60 / slotMinutes;
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const tracks = ['plan','actual'];
+  const defaultCategories = [
+    {id:'research', name:'Research', color:'#167d7f', bg:'#c9ebea', due:true},
+    {id:'course', name:'Coursework', color:'#d56d3f', bg:'#f8d9c9', due:true},
+    {id:'errand', name:'Errands & talks', color:'#bf9b22', bg:'#f3e8b5'},
+    {id:'pqe', name:'PQE review', color:'#6953a5', bg:'#e2d9f3', due:true},
+    {id:'exercise', name:'Exercise', color:'#3b74b5', bg:'#cfe0f4'}
+  ];
+  const extraColors = ['#b0527a','#4f8f4a','#2f8fa8','#8a6d3b','#c2553f','#5b6abf'];
+  const uncategorized = {id:'', name:'Uncategorized', color:'#8a9290', bg:'#e4e6e3'};
+  const $ = selector => document.querySelector(selector);
+  const grid = $('#grid'), editor = $('#editor'), form = $('#eventForm');
+  const fields = Object.fromEntries(['eventId','title','track','category','kind','day','start','end','date','done'].map(id => [id, document.getElementById(id)]));
+  let data = JSON.parse(localStorage.getItem(KEY) || '{"events":[],"goals":{}}');
+  data.events ??= [];
+  if (!Array.isArray(data.categories) || !data.categories.length) data.categories = defaultCategories.map(category => ({...category}));
+  data.events.forEach(event => { if (event.end === '23:59') event.end = '24:00'; });
+  let monday = data.viewedWeek ? weekMonday(new Date(`${data.viewedWeek}T12:00`)) : weekMonday(new Date());
+  let sync = JSON.parse(localStorage.getItem(SYNC_KEY) || '{}');
+  const narrow = matchMedia('(max-width:700px)');
+  let editingCategories = false, mobileDay = 0, pendingLog = null;
+  const lastStart = new WeakMap();
+
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fmt = mins => `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`;
+  const timeAt = index => fmt(dayStart + index * slotMinutes);
+  const trackOf = event => event.track === 'actual' ? 'actual' : 'plan';
+  const categoryOf = id => data.categories.find(category => category.id === id) || uncategorized;
+  const nameOf = category => category.name.trim() || 'Untitled';
+  function weekMonday(date) { const d = new Date(date); const offset = (d.getDay() + 6) % 7; d.setDate(d.getDate() - offset); d.setHours(0, 0, 0, 0); return d; }
+  function addDays(date, n) { const d = new Date(date); d.setDate(d.getDate() + n); return d; }
+  function weekdayOf(date) { return (new Date(`${date}T12:00`).getDay() + 6) % 7; }
+  function dayOffset(date) { const [year, month, day] = date.split('-').map(Number); return Math.round((Date.UTC(year, month - 1, day) - Date.UTC(monday.getFullYear(), monday.getMonth(), monday.getDate())) / 86400000); }
+  function saveLocal() { localStorage.setItem(KEY, JSON.stringify(data)); }
+  function save() { saveLocal(); if (sync.token) { sync.dirty = true; saveSync(); showSyncStatus(); scheduleSync(4000); } }
+  function saveViewedWeek() { data.viewedWeek = iso(monday); saveLocal(); }
+  function minutes(time) { const [h, m] = time.split(':').map(Number); return h * 60 + m; }
+  function eventForWeek(event) { return event.kind === 'fixed' || (event.date >= iso(monday) && event.date <= iso(addDays(monday, 6))); }
+  function escapeHtml(value) { const node = document.createElement('div'); node.textContent = value; return node.innerHTML.replace(/\n/g, '<br>'); }
+  function el(tag, props = {}, ...children) { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; }
+  function tint(hex) { const n = parseInt(hex.slice(1), 16); return '#' + [16, 8, 0].map(shift => pad(Math.round(255 - (255 - ((n >> shift) & 255)) * 0.28).toString(16))).join(''); }
+  function paint(node, category) { node.style.setProperty('--c', category.color); node.style.setProperty('--bg', category.bg || tint(category.color)); return node; }
+  function duration(mins) { return `${Math.floor(mins / 60)}:${pad(mins % 60)}`; }
+
+  function render() {
+    grid.replaceChildren();
+    grid.classList.toggle('hide-actual', data.showActual === false);
+    $('#showActual').checked = data.showActual !== false;
+    const end = addDays(monday, 6), today = iso(new Date());
+    const oneDay = narrow.matches, shownDays = oneDay ? [mobileDay] : days.map((_, index) => index);
+    const columnOf = (day, t) => (oneDay ? 0 : day) * 2 + 2 + t;
+    grid.classList.toggle('one-day', oneDay);
+    $('#dayTabs').replaceChildren(...days.map((name, index) => {
+      const date = addDays(monday, index);
+      const tab = el('button', {type:'button', className:'day-tab' + (index === mobileDay ? ' active' : '') + (iso(date) === today ? ' today' : '')}, name, el('b', {textContent:date.getDate()}));
+      tab.addEventListener('click', () => { mobileDay = index; render(); });
+      return tab;
+    }));
+    $('#weekLabel').textContent = `${monday.toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'})} – ${end.toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'})}`;
+    grid.append(el('div', {className:'corner'}));
+    for (const day of shownDays) {
+      const date = addDays(monday, day);
+      const head = el('div', {className:'day-head' + (iso(date) === today ? ' today' : '')}, el('strong', {textContent:days[day]}), date.toLocaleDateString('en-GB', {day:'numeric', month:'short'}));
+      head.style.gridColumn = `${columnOf(day, 0)} / span 2`;
+      grid.append(head);
+      tracks.forEach((track, t) => { const sub = el('div', {className:`sub-head ${track}`, textContent:track}); sub.style.gridColumn = columnOf(day, t); grid.append(sub); });
+    }
+    for (let hour = 0; hour < slots / slotsPerHour; hour++) {
+      const label = el('div', {className:'time', textContent:timeAt(hour * slotsPerHour)});
+      label.style.gridRow = `${hour * slotsPerHour + 3} / span ${slotsPerHour}`;
+      grid.append(label);
+    }
+    for (let row = 0; row < slots; row++) {
+      const mark = row % slotsPerHour === slotsPerHour - 1 ? ' hour' : row % slotsPerHour === slotsPerHour / 2 - 1 ? ' half' : '';
+      for (const day of shownDays) tracks.forEach((track, t) => {
+        const slot = el('div', {className:`slot ${track}${mark}`, title:`${days[day]} ${timeAt(row)} · ${track}`});
+        slot.style.gridColumn = columnOf(day, t); slot.style.gridRow = row + 3;
+        slot.addEventListener('click', () => openEditor(null, day, timeAt(row), 'once', track));
+        grid.append(slot);
+      });
+    }
+    const visibleEvents = data.events.filter(eventForWeek).map(event => ({event, track:trackOf(event), day:event.kind === 'fixed' ? Number(event.day) : dayOffset(event.date), start:minutes(event.start), end:minutes(event.end)})).filter(item => item.day >= 0 && item.day < 7 && item.start >= dayStart && item.start < dayEnd);
+    visibleEvents.filter(item => shownDays.includes(item.day)).forEach(item => {
+      const {event, track, day, start, end} = item;
+      const overlaps = other => other !== item && other.track === track && other.day === day && other.start < end && start < other.end;
+      const overlapsErrand = visibleEvents.some(other => overlaps(other) && other.event.category === 'errand');
+      const errandSharesColumn = event.category === 'errand' && visibleEvents.some(other => overlaps(other) && other.event.category !== 'errand');
+      const startRow = Math.floor((start - dayStart) / slotMinutes), endRow = Math.min(slots, Math.ceil((end - dayStart) / slotMinutes)), span = Math.max(1, endRow - startRow);
+      const category = categoryOf(event.category);
+      const box = paint(el('div', {className:`event ${track}${event.done ? ' done' : ''}${span <= 2 ? ' short' : ''}`, title:`${event.title}\n${event.start}–${event.end} · ${nameOf(category)} · ${track}`}), category);
+      box.style.gridColumn = columnOf(day, tracks.indexOf(track));
+      box.style.gridRow = `${startRow + 3} / span ${span}`;
+      if (errandSharesColumn || overlapsErrand) { box.style.width = errandSharesColumn ? 'calc(25% - 4px)' : 'calc(75% - 4px)'; box.style.justifySelf = errandSharesColumn ? 'start' : 'end'; }
+      box.innerHTML = `${escapeHtml(event.title)}<small>${event.start}–${event.end}${event.kind === 'fixed' ? ' · weekly' : ''}</small>`;
+      box.addEventListener('click', e => { e.stopPropagation(); openEditor(event); });
+      grid.append(box);
+    });
+    const planned = data.events.filter(event => event.kind === 'once' && trackOf(event) === 'plan' && eventForWeek(event));
+    const plannedMinutes = planned.reduce((total, event) => total + minutes(event.end) - minutes(event.start), 0);
+    const completedMinutes = planned.filter(event => event.done).reduce((total, event) => total + minutes(event.end) - minutes(event.start), 0);
+    const hours = value => Number.isInteger(value / 60) ? String(value / 60) : (value / 60).toFixed(1);
+    $('#stat').textContent = plannedMinutes ? `${Math.round(completedMinutes / plannedMinutes * 100)}%` : '0%';
+    $('#statText').textContent = plannedMinutes ? `${hours(completedMinutes)} of ${hours(plannedMinutes)} planned hours completed this week.` : 'No one-time planned hours yet.';
+    renderComparison(visibleEvents);
+    renderDue();
+  }
+
+  function renderComparison(items) {
+    const sum = (track, match) => items.filter(item => item.track === track && match(item)).reduce((total, item) => total + Math.max(0, item.end - item.start), 0);
+    const row = (label, plan, actual) => { const diff = actual - plan; return el('tr', {}, el('td', {}, ...label), el('td', {textContent:duration(plan)}), el('td', {textContent:duration(actual)}), el('td', {textContent:diff ? `${diff > 0 ? '+' : '−'}${duration(Math.abs(diff))}` : '0:00'})); };
+    const known = new Set(data.categories.map(category => category.id));
+    const groups = data.categories.map(category => [category, item => item.event.category === category.id]);
+    if (items.some(item => !known.has(item.event.category))) groups.push([uncategorized, item => !known.has(item.event.category)]);
+    $('#compareBody').replaceChildren(...groups.map(([category, match]) => row([paint(el('i', {className:'swatch'}), category), nameOf(category)], sum('plan', match), sum('actual', match))));
+    $('#compareFoot').replaceChildren(row(['Total'], sum('plan', () => true), sum('actual', () => true)));
+  }
+
+  function renderDue() {
+    const weekKey = iso(monday);
+    const items = data.categories.filter(category => category.due).map(category => {
+      const field = el('textarea', {placeholder:`${nameOf(category)} milestone or due...`, value:data.weeklyDue?.[weekKey]?.[category.id] || ''});
+      field.dataset.due = category.id;
+      field.addEventListener('input', () => { const key = iso(monday); ((data.weeklyDue ??= {})[key] ??= {})[category.id] = field.value; ((data.dueAt ??= {})[key] ??= {})[category.id] = Date.now(); save(); });
+      return paint(el('div', {className:'due-item'}, el('label', {}, nameOf(category), field)), category);
+    });
+    $('#dueList').replaceChildren(...(items.length ? items : [el('p', {className:'muted', textContent:'No category has a due box. Tick “Due” under Work colors → Customize.'})]));
+  }
+
+  function renderCategories() {
+    const panel = $('#categoryPanel');
+    $('#editCategories').textContent = editingCategories ? 'Done' : 'Customize';
+    if (!editingCategories) { panel.className = 'legend'; panel.replaceChildren(...data.categories.map(category => el('span', {}, paint(el('i', {className:'swatch'}), category), nameOf(category)))); return; }
+    panel.className = 'cat-edit';
+    const rows = data.categories.map(category => {
+      const color = el('input', {type:'color', value:category.color, title:'Color'});
+      color.addEventListener('input', () => { category.color = color.value; delete category.bg; saveCategories(); render(); });
+      const name = el('input', {type:'text', value:category.name, maxLength:40, placeholder:'Category name', ariaLabel:'Category name'});
+      name.addEventListener('input', () => { category.name = name.value; saveCategories(); render(); });
+      const due = el('input', {type:'checkbox', checked:!!category.due});
+      due.addEventListener('change', () => { category.due = due.checked; saveCategories(); render(); });
+      const remove = el('button', {type:'button', className:'danger small-btn', textContent:'×', title:'Delete category', ariaLabel:'Delete category'});
+      remove.addEventListener('click', () => removeCategory(category));
+      return el('div', {className:'cat-row'}, color, name, el('label', {className:'check', title:'Show a box for this category in Weekly plan / Due'}, due, 'Due'), remove);
+    });
+    const add = el('button', {type:'button', className:'small-btn', textContent:'+ Add category'});
+    add.addEventListener('click', addCategory);
+    panel.replaceChildren(...rows, add, el('p', {className:'muted', textContent:'Pick a color, rename, or tick “Due” to give a category a box in Weekly plan / Due.'}));
+  }
+  function saveCategories() { data.categoriesAt = Date.now(); save(); }
+  function addCategory() {
+    const used = new Set(data.categories.map(category => category.color));
+    data.categories.push({id:`cat-${crypto.randomUUID().slice(0, 8)}`, name:'New category', color:extraColors.find(color => !used.has(color)) || extraColors[data.categories.length % extraColors.length]});
+    saveCategories(); renderCategories(); render();
+    const name = $('#categoryPanel .cat-row:last-of-type input[type=text]'); name.focus(); name.select();
+  }
+  function removeCategory(category) {
+    if (data.categories.length <= 1) { alert('Keep at least one category.'); return; }
+    const used = data.events.filter(event => event.category === category.id).length;
+    if (used && !confirm(`${used} block${used > 1 ? 's use' : ' uses'} “${nameOf(category)}”. They will be kept and shown in grey as Uncategorized. Delete this category?`)) return;
+    data.categories = data.categories.filter(item => item !== category);
+    saveCategories(); renderCategories(); render();
+  }
+
+  function setTime(select, value) {
+    if (![...select.options].some(option => option.value === value)) select.add(new Option(value, value), [...select.options].find(option => minutes(option.value) > minutes(value)) || null);
+    select.value = value;
+  }
+  function fillTimes(select, from, to, value) { select.replaceChildren(); for (let mins = from; mins <= to; mins += slotMinutes) select.add(new Option(fmt(mins), fmt(mins))); setTime(select, value); }
+  function fillRange(start, end, from, to) { fillTimes(start, dayStart, dayEnd - slotMinutes, fmt(from)); fillTimes(end, dayStart + slotMinutes, dayEnd, fmt(to)); lastStart.set(start, from); }
+  // Changing the start keeps the block's length; the Move buttons shift start and end together.
+  function linkTimes(start, end, onChange) {
+    start.addEventListener('change', () => { const from = minutes(start.value), length = minutes(end.value) - lastStart.get(start); lastStart.set(start, from); if (length > 0) setTime(end, fmt(Math.min(dayEnd, from + length))); onChange?.(); });
+    end.addEventListener('change', () => onChange?.());
+  }
+  function moveTimes(start, end, from) {
+    const length = minutes(end.value) - minutes(start.value);
+    if (length <= 0) return;
+    const begin = Math.max(dayStart, Math.min(dayEnd - length, from));
+    setTime(start, fmt(begin)); setTime(end, fmt(begin + length)); lastStart.set(start, begin);
+  }
+  function bindShift(row, start, end, onChange) { row.querySelectorAll('[data-shift]').forEach(button => button.addEventListener('click', () => { moveTimes(start, end, minutes(start.value) + Number(button.dataset.shift)); onChange?.(); })); }
+  function openEditor(event, day = 0, start = '09:00', kind = 'once', track = 'plan') {
+    form.reset();
+    fields.eventId.value = event?.id || '';
+    fields.title.value = event?.title || '';
+    fields.track.value = event ? trackOf(event) : track;
+    fields.category.replaceChildren(...data.categories.map(category => new Option(nameOf(category), category.id)));
+    if (event && categoryOf(event.category) === uncategorized) fields.category.add(new Option(uncategorized.name, event.category));
+    fields.category.value = event?.category ?? data.categories[0].id;
+    fields.kind.value = event?.kind || kind;
+    const fixed = event?.kind === 'fixed';
+    fields.day.value = event ? (fixed ? event.day : weekdayOf(event.date)) : day;
+    const begin = event?.start || start;
+    fillTimes(fields.start, dayStart, dayEnd - slotMinutes, begin);
+    fillTimes(fields.end, dayStart + slotMinutes, dayEnd, event?.end || fmt(Math.min(dayEnd, minutes(begin) + 60)));
+    lastStart.set(fields.start, minutes(begin));
+    fields.date.value = event ? (fixed ? iso(addDays(monday, Number(event.day))) : event.date) : iso(addDays(monday, day));
+    fields.done.checked = !!event?.done;
+    $('#delete').hidden = !event;
+    syncEditor();
+    editor.showModal();
+  }
+  function syncEditor() {
+    const actual = fields.track.value === 'actual', editing = !!fields.eventId.value;
+    $('#kindWrap').hidden = $('#doneWrap').hidden = $('#logActual').hidden = actual;
+    $('#dateWrap').hidden = !actual && fields.kind.value === 'fixed';
+    $('#dialogTitle').textContent = actual ? (editing ? 'Edit actual record' : 'Record actual time') : (editing ? 'Edit time block' : 'Plan time block');
+    $('#titleLabel').textContent = actual ? 'What did you actually do?' : 'What will you do?';
+    fields.title.placeholder = actual ? 'What really happened, result, or notes...' : 'Detailed plan, method, or next step...';
+    $('#save').textContent = actual ? 'Save record' : 'Save block';
+  }
+  function readBlock() {
+    if (!form.reportValidity()) return null;
+    if (minutes(fields.end.value) <= minutes(fields.start.value)) { alert('End time must be after start time.'); return null; }
+    const track = fields.track.value, kind = track === 'actual' ? 'once' : fields.kind.value;
+    const date = fields.date.value || iso(addDays(monday, Number(fields.day.value)));
+    const existing = data.events.find(event => event.id === fields.eventId.value);
+    return {...existing, id:fields.eventId.value || crypto.randomUUID(), title:fields.title.value.trim(), category:fields.category.value, kind, track, day:kind === 'fixed' ? fields.day.value : String(weekdayOf(date)), start:fields.start.value, end:fields.end.value, date, done:track === 'plan' && fields.done.checked};
+  }
+  function upsert(block) { block.updatedAt = Date.now(); const index = data.events.findIndex(event => event.id === block.id); if (index >= 0) data.events[index] = block; else data.events.push(block); }
+
+  fields.kind.addEventListener('change', syncEditor);
+  fields.track.addEventListener('change', syncEditor);
+  linkTimes(fields.start, fields.end);
+  bindShift($('#shiftRow'), fields.start, fields.end);
+  fields.day.addEventListener('change', () => { const base = fields.date.value ? weekMonday(new Date(`${fields.date.value}T12:00`)) : monday; fields.date.value = iso(addDays(base, Number(fields.day.value))); });
+  fields.date.addEventListener('change', () => { if (fields.date.value) fields.day.value = weekdayOf(fields.date.value); });
+  for (let i = 0; i < 7; i++) fields.day.add(new Option(days[i], i));
+  form.addEventListener('submit', event => { event.preventDefault(); const block = readBlock(); if (!block) return; upsert(block); save(); editor.close(); render(); });
+  // ---- log a plan as done, at the time it really happened ----
+  const logDialog = $('#logDialog'), logStart = $('#logStart'), logEnd = $('#logEnd');
+  const actualOn = date => data.events.filter(event => trackOf(event) === 'actual' && event.date === date).map(event => ({start:minutes(event.start), end:minutes(event.end)}));
+  // The planned start, pushed past any actual record it would overlap; falls back to the plan when nothing fits.
+  function freeStart(date, start, length) {
+    const taken = actualOn(date);
+    let begin = start;
+    for (let guard = 0; guard <= taken.length; guard++) { const hit = taken.find(item => item.start < begin + length && begin < item.end); if (!hit) return begin + length <= dayEnd ? begin : start; begin = hit.end; }
+    return start;
+  }
+  function updateLogHint() {
+    const {block, date} = pendingLog, from = minutes(logStart.value), to = minutes(logEnd.value), shift = from - minutes(block.start);
+    const hit = actualOn(date).find(item => item.start < to && from < item.end);
+    const moved = shift ? `${Math.abs(shift)} min ${shift > 0 ? 'later' : 'earlier'} than planned` : 'Same start as planned';
+    $('#logHint').textContent = to <= from ? 'The end must be after the start.' : hit ? `${moved}. Overlaps an actual record at ${fmt(hit.start)}–${fmt(hit.end)}.` : `${moved}. Clear of other actual records.`;
+  }
+  linkTimes(logStart, logEnd, updateLogHint);
+  bindShift($('#logShift'), logStart, logEnd, updateLogHint);
+  $('#logActual').addEventListener('click', () => {
+    const block = readBlock(); if (!block) return;
+    const date = block.kind === 'fixed' ? iso(addDays(monday, Number(block.day))) : block.date;
+    if (data.events.some(event => event.planId === block.id && event.date === date) && !confirm('This block already has an actual record on this day. Add another one?')) return;
+    pendingLog = {block, date};
+    const start = minutes(block.start), length = minutes(block.end) - start, begin = freeStart(date, start, length);
+    fillRange(logStart, logEnd, begin, begin + length);
+    $('#logPlanned').textContent = `Planned ${block.start}–${block.end} on ${days[weekdayOf(date)]} ${date}. The plan stays where it is; only the actual record uses the time below.`;
+    $('#logNow').hidden = date !== iso(new Date());
+    updateLogHint();
+    logDialog.showModal();
+  });
+  $('#logNow').addEventListener('click', () => { const now = new Date(), length = minutes(logEnd.value) - minutes(logStart.value); moveTimes(logStart, logEnd, Math.round((now.getHours() * 60 + now.getMinutes()) / slotMinutes) * slotMinutes - length); updateLogHint(); });
+  $('#logReset').addEventListener('click', () => { fillRange(logStart, logEnd, minutes(pendingLog.block.start), minutes(pendingLog.block.end)); updateLogHint(); });
+  $('#logBack').addEventListener('click', () => logDialog.close());
+  $('#logForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (minutes(logEnd.value) <= minutes(logStart.value)) return;
+    const {block, date} = pendingLog;
+    if (block.kind === 'once') block.done = true;
+    upsert(block);
+    data.events.push({id:crypto.randomUUID(), planId:block.id, title:block.title, category:block.category, kind:'once', track:'actual', day:String(weekdayOf(date)), start:logStart.value, end:logEnd.value, date, done:false, updatedAt:Date.now()});
+    data.showActual = true;
+    save(); logDialog.close(); editor.close(); render();
+  });
+  $('#cancel').addEventListener('click', () => editor.close());
+  $('#delete').addEventListener('click', () => { data.events = data.events.filter(event => event.id !== fields.eventId.value); (data.deleted ??= {})[fields.eventId.value] = Date.now(); save(); editor.close(); render(); });
+  $('#previous').onclick = () => { monday = addDays(monday, -7); saveViewedWeek(); render(); };
+  $('#next').onclick = () => { monday = addDays(monday, 7); saveViewedWeek(); render(); };
+  const defaultDay = () => narrow.matches ? mobileDay : 0;
+  $('#newFixed').onclick = () => openEditor(null, defaultDay(), '09:00', 'fixed');
+  $('#newOnce').onclick = () => openEditor(null, defaultDay(), '09:00', 'once');
+  $('#newActual').onclick = () => { const today = dayOffset(iso(new Date())); if (data.showActual === false) { data.showActual = true; saveLocal(); render(); } openEditor(null, today >= 0 && today < 7 ? today : defaultDay(), '09:00', 'once', 'actual'); };
+  $('#showActual').addEventListener('change', event => { data.showActual = event.target.checked; saveLocal(); render(); });
+  $('#editCategories').addEventListener('click', () => { editingCategories = !editingCategories; renderCategories(); });
+  // ---- one-day view on phones ----
+  function shiftDay(step) { mobileDay += step; if (mobileDay < 0 || mobileDay > 6) { monday = addDays(monday, step * 7); mobileDay = (mobileDay + 7) % 7; saveViewedWeek(); } render(); }
+  let touch = null;
+  grid.addEventListener('touchstart', event => { touch = event.touches.length === 1 ? {x:event.touches[0].clientX, y:event.touches[0].clientY, at:Date.now()} : null; }, {passive:true});
+  grid.addEventListener('touchend', event => {
+    if (!touch || !narrow.matches) return;
+    const dx = event.changedTouches[0].clientX - touch.x, dy = event.changedTouches[0].clientY - touch.y, quick = Date.now() - touch.at < 600;
+    touch = null;
+    if (quick && Math.abs(dx) > 70 && Math.abs(dy) < 40) shiftDay(dx < 0 ? 1 : -1);
+  }, {passive:true});
+  narrow.addEventListener('change', render);
+
+  // ---- sync through a private GitHub repository ----
+  const offline = new Error('offline');
+  let running = null, again = false, syncTimer = 0;
+  function saveSync() { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); }
+  function canon(value) { return JSON.stringify(value, (key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(name => [name, item[name]])) : item); }
+  function payload(source) { return {version:1, events:source.events || [], deleted:source.deleted || {}, categories:source.categories || [], categoriesAt:source.categoriesAt || 0, weeklyDue:source.weeklyDue || {}, dueAt:source.dueAt || {}}; }
+  function encode(text) { const bytes = new TextEncoder().encode(text); let binary = ''; for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(binary); }
+  function decode(base64) { return new TextDecoder().decode(Uint8Array.from(atob(base64.replace(/\s/g, '')), char => char.charCodeAt(0))); }
+  // Newest edit wins per block, per due box, and for the category list as a whole; ties go to the remote copy so devices converge.
+  function mergeData(localSource, remote) {
+    const local = payload(localSource);
+    const deleted = {...remote.deleted};
+    for (const [id, at] of Object.entries(local.deleted)) deleted[id] = Math.max(at, deleted[id] || 0);
+    const byId = new Map();
+    for (const event of [...remote.events, ...local.events]) { const current = byId.get(event.id); if (!current || (event.updatedAt || 0) > (current.updatedAt || 0)) byId.set(event.id, event); }
+    const events = [...byId.values()].filter(event => !(deleted[event.id] >= (event.updatedAt || 0)));
+    const remoteCategories = remote.categories.length && (remote.categoriesAt > local.categoriesAt || (remote.categoriesAt === local.categoriesAt && canon(remote.categories) !== canon(local.categories)));
+    const weeklyDue = {}, dueAt = {};
+    for (const week of new Set([...Object.keys(remote.weeklyDue), ...Object.keys(local.weeklyDue)])) {
+      for (const id of new Set([...Object.keys(remote.weeklyDue[week] || {}), ...Object.keys(local.weeklyDue[week] || {})])) {
+        const theirs = {text:remote.weeklyDue[week]?.[id], at:remote.dueAt[week]?.[id] || 0}, mine = {text:local.weeklyDue[week]?.[id], at:local.dueAt[week]?.[id] || 0};
+        const pick = mine.at > theirs.at || (mine.at === theirs.at && !theirs.text) ? mine : theirs;
+        if (pick.text !== undefined) (weeklyDue[week] ??= {})[id] = pick.text;
+        if (pick.at) (dueAt[week] ??= {})[id] = pick.at;
+      }
+    }
+    return payload({events, deleted, categories:remoteCategories ? remote.categories : local.categories, categoriesAt:remoteCategories ? remote.categoriesAt : local.categoriesAt, weeklyDue, dueAt});
+  }
+  function githubHeaders() { return {Accept:'application/vnd.github+json', Authorization:`Bearer ${sync.token}`, 'X-GitHub-Api-Version':'2022-11-28'}; }
+  async function github(method, body) {
+    const headers = githubHeaders();
+    if (method === 'GET' && sync.etag && !sync.dirty) headers['If-None-Match'] = sync.etag;
+    try { return await fetch(`https://api.github.com/repos/${sync.repo}/contents/${SYNC_FILE}`, {method, headers, cache:'no-store', body:body && JSON.stringify(body)}); } catch { throw offline; }
+  }
+  async function runSync() {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const response = await github('GET');
+      if (response.status === 304) return;
+      if (response.status === 401) throw new Error('GitHub rejected the token. Check that it was copied completely and has not expired.');
+      if (response.status === 403 || response.status === 429) throw new Error('GitHub refused the request (rate limit reached, or the token lacks permission for this repository).');
+      if (!response.ok && response.status !== 404) throw new Error(`GitHub returned ${response.status} while loading.`);
+      let remote = null, sha;
+      if (response.ok) {
+        const file = await response.json();
+        sha = file.sha;
+        let content = file.content;
+        try {
+          if (!content && file.size) content = (await (await fetch(file.git_url, {headers:githubHeaders(), cache:'no-store'})).json()).content;
+          remote = payload(content ? JSON.parse(decode(content)) : {});
+        } catch { throw new Error(`${SYNC_FILE} in the repository could not be read as board data. Nothing was overwritten.`); }
+        sync.etag = response.headers.get('ETag');
+      }
+      const before = canon(payload(data));
+      const merged = remote ? mergeData(data, remote) : payload(data);
+      const mergedText = canon(merged);
+      if (mergedText !== before) { const categoriesReplaced = merged.categories !== data.categories; Object.assign(data, merged); saveLocal(); refresh(categoriesReplaced); }
+      if (remote && mergedText === canon(remote)) { sync.dirty = false; return; }
+      const put = await github('PUT', {message:'Update weekboard data', content:encode(JSON.stringify(merged)), ...(sha && {sha})});
+      sync.etag = null;
+      if (put.ok) { sync.dirty = canon(payload(data)) !== mergedText; return; }
+      if (put.status === 404) throw new Error('Repository not found, or the token is not allowed to access it.');
+      if (put.status === 403) throw new Error('The token cannot write to this repository. Give it “Contents: Read and write” permission.');
+      if (put.status !== 409 && put.status !== 422) throw new Error(`GitHub returned ${put.status} while saving.`);
+    }
+    throw new Error('Could not save because the board kept changing elsewhere. It will retry shortly.');
+  }
+  function syncNow() {
+    if (!sync.token) return Promise.resolve();
+    if (running) { again = true; return running; }
+    running = (async () => {
+      do {
+        again = false;
+        showSyncStatus(true);
+        try { await runSync(); sync.lastSync = Date.now(); sync.error = ''; sync.offline = false; }
+        catch (error) { sync.offline = error === offline; sync.error = sync.offline ? '' : error.message; }
+        saveSync();
+      } while (again && sync.token);
+      running = null;
+      showSyncStatus();
+    })();
+    return running;
+  }
+  function scheduleSync(delay) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, delay); }
+  // Redraw after remote changes without dropping the caret from a due box that is being typed in.
+  function refresh(categoriesReplaced) {
+    const active = document.activeElement, dueId = active?.dataset?.due, caret = dueId && [active.selectionStart, active.selectionEnd];
+    if (categoriesReplaced || !editingCategories) renderCategories();
+    render();
+    const field = dueId && [...document.querySelectorAll('[data-due]')].find(item => item.dataset.due === dueId);
+    if (field) { field.focus(); field.setSelectionRange(...caret); }
+  }
+  function showSyncStatus(busy) {
+    const button = $('#syncButton');
+    const time = sync.lastSync ? new Date(sync.lastSync).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}) : '';
+    button.classList.toggle('problem', !!sync.token && !!sync.error && !busy);
+    button.textContent = !sync.token ? 'Set up sync' : busy ? 'Syncing…' : sync.error ? 'Sync problem' : sync.offline ? 'Offline · saved here' : sync.dirty ? 'Saving…' : `Synced ${time}`;
+    button.title = !sync.token ? 'Keep this board in step across your devices' : sync.error || `Syncing with ${sync.repo}`;
+  }
+  function syncSummary() { return !sync.token ? 'Not connected on this device yet.' : sync.error || (sync.offline ? 'Could not reach GitHub. Changes are kept on this device and will sync when the connection is back.' : sync.lastSync ? `Connected to ${sync.repo}. Last synced ${new Date(sync.lastSync).toLocaleString('en-GB')}.` : `Connected to ${sync.repo}.`); }
+  $('#syncButton').addEventListener('click', () => { $('#syncRepo').value = sync.repo || ''; $('#syncToken').value = sync.token || ''; $('#syncDisconnect').hidden = !sync.token; $('#syncInfo').textContent = syncSummary(); $('#syncDialog').showModal(); });
+  $('#syncClose').addEventListener('click', () => $('#syncDialog').close());
+  $('#syncDisconnect').addEventListener('click', () => { clearTimeout(syncTimer); sync = {}; saveSync(); showSyncStatus(); $('#syncDialog').close(); });
+  $('#syncForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const repo = $('#syncRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, ''), token = $('#syncToken').value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { $('#syncInfo').textContent = 'The repository must look like owner/name, for example your-name/weekboard-data.'; return; }
+    sync = {repo, token}; saveSync();
+    $('#syncInfo').textContent = 'Syncing…';
+    await syncNow();
+    if (!sync.token) return;
+    $('#syncDisconnect').hidden = false;
+    if (sync.error || sync.offline) $('#syncInfo').textContent = syncSummary(); else $('#syncDialog').close();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden || sync.dirty) { clearTimeout(syncTimer); syncNow(); } });
+  window.addEventListener('online', syncNow);
+  setInterval(() => { if (!document.hidden) syncNow(); }, 60000);
+
+  const todayOffset = dayOffset(iso(new Date()));
+  if (todayOffset >= 0 && todayOffset < 7) mobileDay = todayOffset;
+  data.categoriesAt ??= canon(data.categories) === canon(defaultCategories) ? 0 : 1;
+  renderCategories();
+  render();
+  showSyncStatus();
+  syncNow();
+})();
+</script>
+</body>
+</html>
