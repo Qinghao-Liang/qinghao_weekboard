@@ -1,7 +1,7 @@
 # weekboard
 同步说明：
 建数据仓库：在 GitHub 新建一个 Private 仓库，比如 weekboard-data，勾选 "Add a README"。
-生成令牌：Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token。
+生成令牌：Settings（这里是点击github头像的settings） → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token。
 Repository access 选 "Only select repositories"，只勾 weekboard-data。
 Repository permissions 里把 Contents 设为 "Read and write"。
 复制生成的 github_pat_...，它只显示一次。
